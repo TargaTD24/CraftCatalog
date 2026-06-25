@@ -5,14 +5,12 @@ import Link from 'next/link'
 export default function CartButton() {
   const { count } = useCart()
   return (
-    <Link href="/cart" style={{
-      backgroundColor: 'var(--color-ink, #262119)', color: '#f4ece0',
+    <Link href="/store/cart" style={{
+      backgroundColor: '#29261b', color: '#fefdfb',
       padding: '8px 20px', borderRadius: '999px',
-      fontFamily: '"Oswald", sans-serif', fontSize: '12px',
-      letterSpacing: '.1em', textTransform: 'uppercase',
-      textDecoration: 'none',
+      fontSize: '13px', textDecoration: 'none',
     }}>
-      Cart ({count})
+      Cart {count > 0 ? `(${count})` : ''}
     </Link>
   )
 }

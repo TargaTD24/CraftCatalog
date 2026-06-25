@@ -100,12 +100,10 @@ export async function POST(request: NextRequest) {
     try {
       await sendOrderConfirmation({
         to: form.email,
-        orderNumber: sale.saleNumber,
+        saleNumber: sale.saleNumber,
         customerName: sale.customerName,
         items: cart.map((item: any) => ({
           name: item.name,
-          color: undefined,
-          size: undefined,
           qty: item.qty ?? 1,
           price: item.price,
         })),
@@ -120,8 +118,8 @@ export async function POST(request: NextRequest) {
           state: sale.state ?? '',
           zip: sale.zip ?? '',
         },
-        tenantName: domainRecord.maker.companyName,
-        tenantDomain: host === 'localhost' ? 'craftcatalog.local' : host,
+        makerName: domainRecord.maker.companyName,
+        makerDomain: host === 'localhost' ? 'craftcatalog.local' : host,
       })
     } catch (emailError) {
       console.error('Confirmation email failed:', emailError)
