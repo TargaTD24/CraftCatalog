@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+body {
+  color: #29261b;
+  background-color: #fefdfb;
+}
+
+@theme {
+  /* ── Craft Catalog design tokens — Direction A: Studio ── */
+
+  /* Colors */
+  --color-bg: #fefdfb;
+  --color-text: #29261b;
+  --color-text-2: #6b6455;
+  --color-text-3: #8a7a5e;
+  --color-accent: #5c7a6b;
+  --color-accent-soft: #eaf0ec;
+  --color-line: #e8e0d4;
+  --color-surface: #f5f0e8;
+
+  /* Semantic aliases kept for component compat */
+  --color-canvas: #fefdfb;
+  --color-canvas-raised: #f5f0e8;
+  --color-canvas-deep: #ede7da;
+  --color-ink: #29261b;
+  --color-ink-soft: #6b6455;
+  --color-body-text: #6b6455;
+  --color-muted: #8a7a5e;
+  --color-border: #e8e0d4;
+  --color-border-alt: #ddd4c5;
+  --color-pine: #5c7a6b;
+  --color-pine-deep: #3d5c4e;
+  --color-rust: #8a5c3a;
+  --color-cream: #f5f0e8;
+
+  /* Fonts */
+  --font-display: 'Source Serif 4', serif;
+  --font-body: 'Geist', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Border radii */
+  --radius-btn: 6px;
+  --radius-card: 10px;
+  --radius-input: 6px;
+  --radius-pill: 999px;
+}
+
+/* ── Storefront canvas background ── */
+.bg-dot-grid {
+  background-color: var(--color-bg);
+  background-image: radial-gradient(circle at 1px 1px, rgba(92, 122, 107, 0.06) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* ── Subtle inset outline for accented elements ── */
+.studio-outline {
+  outline: 1px solid rgba(92, 122, 107, 0.25);
+  outline-offset: -4px;
+}

@@ -1,0 +1,521 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── MAKERS ───────────────────────────────────────────────────────────────────
+
+model Maker {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  handle      String      @unique  // storefront URL slug — craftcatalog.co/[handle]
+  companyName String
+  status      MakerStatus @default(ACTIVE)
+  craftTags   String[]    @default([])
+  wagePerHourCents Int?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  domains      MakerDomain[]
+  theme        MakerTheme?
+  settings     MakerSettings?
+  memberships  MakerMembership[]
+  categories   Category[]
+  wares        Ware[]
+  sales        Sale[]
+  promotions   Promotion[]
+  subscribers  MailingListSubscriber[]
+  brandMemory      MakerBrandMemory?
+  copyFeedback     CopyFeedback[]
+  paymentProviders PaymentProvider[]
+
+  @@map("makers")
+}
+
+enum MakerStatus {
+  ACTIVE
+  SUSPENDED
+  MAINTENANCE
+}
+
+model MakerDomain {
+  id         String    @id @default(cuid())
+  makerId    String
+  domain     String    @unique
+  isPrimary  Boolean   @default(false)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@index([domain])
+  @@map("maker_domains")
+}
+
+model MakerTheme {
+  id      String @id @default(cuid())
+  makerId String @unique
+
+  colorBg         String @default("#fefdfb")
+  colorText       String @default("#29261b")
+  colorText2      String @default("#6b6455")
+  colorText3      String @default("#8a7a5e")
+  colorAccent     String @default("#5c7a6b")
+  colorAccentSoft String @default("#eaf0ec")
+  colorLine       String @default("#e8e0d4")
+  colorSurface    String @default("#f5f0e8")
+
+  fontDisplay String @default("Source Serif 4")
+  fontBody    String @default("Geist")
+  fontMono    String @default("JetBrains Mono")
+
+  logoUrl     String?
+  bannerUrl   String?
+  wordmarkUrl String?
+  faviconUrl  String?
+
+  extendedTokens Json?
+
+  updatedAt DateTime @updatedAt
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@map("maker_themes")
+}
+
+model MakerSettings {
+  id      String @id @default(cuid())
+  makerId String @unique
+
+  storeName    String?
+  supportEmail String?
+
+  announcementText    String?
+  announcementEnabled Boolean @default(false)
+
+  freeShippingThreshold Decimal @default(50.00) @db.Decimal(10, 2)
+  standardShippingRate  Decimal @default(4.95)  @db.Decimal(10, 2)
+  expressShippingRate   Decimal @default(9.95)  @db.Decimal(10, 2)
+
+  sellerEmail String?
+  trustItems  Json    @default("[]")
+
+  updatedAt DateTime @updatedAt
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@map("maker_settings")
+}
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts    Account[]
+  sessions    Session[]
+  memberships MakerMembership[]
+  sales       Sale[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  USER
+}
+
+model MakerMembership {
+  id       String     @id @default(cuid())
+  userId   String
+  makerId  String
+  role     MemberRole @default(BUYER)
+  joinedAt DateTime   @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, makerId])
+  @@index([makerId])
+  @@map("maker_memberships")
+}
+
+enum MemberRole {
+  SELLER
+  BUYER
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─── CATALOG ──────────────────────────────────────────────────────────────────
+
+model Category {
+  id             String         @id @default(cuid())
+  makerId        String
+  name           String
+  slug           String
+  description    String?
+  coverUrl       String?
+  isFeatured     Boolean        @default(false)
+  status         CategoryStatus @default(ACTIVE)
+  sortOrder      Int            @default(0)
+  targetCustomer String?
+  moodVibe       String?
+  brandVoice     String?
+  keyThemes      String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  maker Maker         @relation(fields: [makerId], references: [id], onDelete: Cascade)
+  wares WareCategory[]
+
+  @@unique([makerId, slug])
+  @@index([makerId])
+  @@map("categories")
+}
+
+enum CategoryStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model WareCategory {
+  wareId     String
+  categoryId String
+  sortOrder  Int    @default(0)
+
+  ware     Ware     @relation(fields: [wareId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([wareId, categoryId])
+  @@map("ware_categories")
+}
+
+// ─── WARES ────────────────────────────────────────────────────────────────────
+
+model Ware {
+  id            String        @id @default(cuid())
+  makerId       String
+  name          String
+  slug          String
+  imageUrl      String
+  thumbnailUrl  String?
+  aiDescription String?       @db.Text
+  aiOutputId    String?
+  title         String?
+  story         String?       @db.Text
+  price         Decimal?      @db.Decimal(10, 2)
+  costCents     Int?
+  hours         Decimal?      @db.Decimal(5, 2)
+  materials     String[]      @default([])
+  craftTags     String[]      @default([])
+  tags          String[]      @default([])
+  status        WareStatus    @default(DRAFT)
+  cascadeStatus CascadeStatus @default(LIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  maker      Maker          @relation(fields: [makerId], references: [id], onDelete: Cascade)
+  categories WareCategory[]
+  saleItems  SaleItem[]
+  waitlist   WareWaitlist[]
+
+  @@unique([makerId, slug])
+  @@index([makerId])
+  @@map("wares")
+}
+
+enum WareStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum CascadeStatus {
+  LIVE
+  SOLD
+  ARCHIVED
+}
+
+model WareWaitlist {
+  id        String   @id @default(cuid())
+  wareId    String
+  email     String
+  note      String?
+  createdAt DateTime @default(now())
+
+  ware Ware @relation(fields: [wareId], references: [id], onDelete: Cascade)
+
+  @@unique([wareId, email])
+  @@index([wareId])
+  @@map("ware_waitlist")
+}
+
+// ─── PAYMENTS ─────────────────────────────────────────────────────────────────
+
+model PaymentProvider {
+  id          String             @id @default(cuid())
+  makerId     String
+  provider    PaymentProcessor
+  isActive    Boolean            @default(false)
+  environment PaymentEnvironment @default(TEST)
+
+  apiKeyEncrypted        String?
+  secretKeyEncrypted     String?
+  webhookSecretEncrypted String?
+
+  config Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@unique([makerId, provider])
+  @@map("payment_providers")
+}
+
+enum PaymentProcessor {
+  STRIPE
+  PAYPAL_BRAINTREE
+  SQUARE
+  CUSTOM
+}
+
+enum PaymentEnvironment {
+  TEST
+  LIVE
+}
+
+// ─── PROMOTIONS ───────────────────────────────────────────────────────────────
+
+model Promotion {
+  id             String       @id @default(cuid())
+  makerId        String
+  name           String
+  code           String?
+  isAutomatic    Boolean      @default(false)
+  discountType   DiscountType
+  discountValue  Decimal      @db.Decimal(5, 2)
+  minOrderAmount Decimal?     @db.Decimal(10, 2)
+  freeShipping   Boolean      @default(false)
+  usageLimit     Int?
+  usageCount     Int          @default(0)
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  maker Maker  @relation(fields: [makerId], references: [id], onDelete: Cascade)
+  sales Sale[]
+
+  @@unique([makerId, code])
+  @@index([makerId])
+  @@map("promotions")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+// ─── SALES ────────────────────────────────────────────────────────────────────
+
+model Sale {
+  id         String @id @default(cuid())
+  makerId    String
+  userId     String?
+  saleNumber String @unique  // e.g., 'CC-10001'
+
+  saleType SaleType @default(ONLINE)
+
+  customerName String
+  email        String
+
+  // Address — optional for cash POS sales
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  zip          String?
+  country      String?
+
+  shippingMethod ShippingMethod @default(STANDARD)
+
+  subtotal       Decimal @db.Decimal(10, 2)
+  shippingAmount Decimal @default(0) @db.Decimal(10, 2)
+  discountAmount Decimal @default(0) @db.Decimal(10, 2)
+  taxAmount      Decimal @default(0) @db.Decimal(10, 2)
+  totalAmount    Decimal @db.Decimal(10, 2)
+
+  promotionId     String?
+  paymentIntentId String?
+  paymentLinkId   String?  // Stripe Payment Link for POS
+  paymentStatus   PaymentStatus @default(PENDING)
+  saleStatus      SaleStatus    @default(PENDING)
+
+  cascadeRunAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  maker     Maker      @relation(fields: [makerId], references: [id], onDelete: Cascade)
+  user      User?      @relation(fields: [userId], references: [id])
+  promotion Promotion? @relation(fields: [promotionId], references: [id])
+  items     SaleItem[]
+
+  @@index([makerId])
+  @@index([email])
+  @@index([saleStatus])
+  @@map("sales")
+}
+
+enum SaleType {
+  ONLINE
+  POS
+}
+
+enum ShippingMethod {
+  STANDARD
+  EXPRESS
+}
+
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum SaleStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  REFUNDED
+}
+
+model SaleItem {
+  id      String @id @default(cuid())
+  saleId  String
+  wareId  String
+  makerId String
+
+  name      String
+  qty       Int
+  unitPrice Decimal @db.Decimal(10, 2)
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  ware Ware @relation(fields: [wareId], references: [id])
+
+  @@index([saleId])
+  @@map("sale_items")
+}
+
+// ─── MAILING LIST ─────────────────────────────────────────────────────────────
+
+model MailingListSubscriber {
+  id             String    @id @default(cuid())
+  makerId        String
+  email          String
+  firstName      String?
+  source         String    @default("signup")
+  isActive       Boolean   @default(true)
+  subscribedAt   DateTime  @default(now())
+  unsubscribedAt DateTime?
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@unique([makerId, email])
+  @@index([makerId])
+  @@map("mailing_list_subscribers")
+}
+
+// ─── BRAND HERMES ─────────────────────────────────────────────────────────────
+
+model MakerBrandMemory {
+  id                  String   @id @default(cuid())
+  makerId             String   @unique
+  presetVoiceId       String   @default("studio-voice")
+  brandVoiceProfile   Json     @default("{}")
+  approvedExamples    Json     @default("[]")
+  rejectedExamples    Json     @default("[]")
+  recentDescriptors   Json     @default("[]")
+  burnedVocabulary    Json     @default("[]")
+  anchorExamples      Json     @default("[]")
+  rotationExamples    Json     @default("[]")
+  restrictedPatterns  Json     @default("[]")
+  blacklistedPatterns Json     @default("[]")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@map("maker_brand_memories")
+}
+
+model CopyFeedback {
+  id        String   @id @default(cuid())
+  makerId   String
+  wareId    String?
+  fieldName String
+  original  String   @db.Text
+  revised   String?  @db.Text
+  rating    Int      // 1–5
+  preset    String?
+  createdAt DateTime @default(now())
+
+  maker Maker @relation(fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@index([makerId])
+  @@map("copy_feedback")
+}
