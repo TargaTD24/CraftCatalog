@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#0b0f1a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Frequency Generator</title>
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel:#141a2b;
+    --panel-2:#1b2338;
+    --line:#283252;
+    --text:#eef2ff;
+    --muted:#8a94b3;
+    --accent:#5eead4;
+    --accent-2:#38bdf8;
+    --danger:#f87171;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:16px;
+    padding-bottom:120px;
+    max-width:560px;
+    margin:0 auto;
+    -webkit-user-select:none; user-select:none;
+  }
+  h1{
+    font-size:20px; font-weight:700; margin:4px 0 2px;
+    letter-spacing:.3px;
+  }
+  .sub{color:var(--muted); font-size:13px; margin:0 0 16px;}
+
+  .tone{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px;
+    margin-bottom:10px;
+    display:flex; align-items:center; gap:12px;
+  }
+  .tone.on{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset;}
+  .toggle{
+    width:52px; height:52px; flex:0 0 auto;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--muted);
+    font-size:22px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .tone.on .toggle{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#04121a; border-color:transparent;
+  }
+  .field{flex:1 1 auto; min-width:0;}
+  .field label{display:block; font-size:11px; color:var(--muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:.6px;}
+  .hzrow{display:flex; align-items:center; gap:8px;}
+  input.hz{
+    flex:1 1 auto; width:100%; min-width:0;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-size:22px; font-weight:600;
+    padding:10px 12px;
+    border-radius:10px;
+    text-align:left;
+    -moz-appearance:textfield;
+  }
+  input.hz::-webkit-outer-spin-button,
+  input.hz::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
+  input.hz:focus{outline:none; border-color:var(--accent-2);}
+  .unit{color:var(--muted); font-size:14px; flex:0 0 auto;}
+
+  .globals{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px;
+    margin:14px 0;
+  }
+  .globals .grow{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;}
+  .globals .grow:last-child{margin-bottom:0;}
+  .globals label{font-size:13px; color:var(--muted);}
+  select, .volwrap input{width:100%;}
+  select{
+    background:var(--panel-2); color:var(--text);
+    border:1px solid var(--line); border-radius:10px;
+    padding:8px 10px; font-size:15px;
+  }
+  .volwrap{flex:1 1 auto; margin-left:16px;}
+  input[type=range]{width:100%; accent-color:var(--accent);}
+
+  .savebar{margin-top:8px;}
+  .slots{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:8px;}
+  .slot{
+    position:relative;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:10px 4px 8px;
+    text-align:center;
+    cursor:pointer;
+    font-size:13px;
+  }
+  .slot .num{font-weight:700; font-size:15px;}
+  .slot .lbl{color:var(--muted); font-size:10px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .slot.filled{border-color:var(--accent-2);}
+  .slot.filled .lbl{color:var(--accent);}
+  .row-btns{display:flex; gap:8px; margin-top:10px;}
+  button.act{
+    flex:1; padding:10px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--text); font-size:14px; font-weight:600; cursor:pointer;
+  }
+  button.act.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#04121a; border-color:transparent;}
+  button.act.warn{color:var(--danger);}
+
+  .master{
+    position:fixed; left:0; right:0; bottom:0;
+    background:rgba(11,15,26,.92);
+    backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+    display:flex; justify-content:center;
+  }
+  .master button{
+    width:100%; max-width:528px;
+    padding:16px; border-radius:14px; border:none;
+    font-size:18px; font-weight:700; cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#04121a;
+  }
+  .master button.playing{background:var(--danger); color:#1a0505;}
+  .hint{color:var(--muted); font-size:12px; text-align:center; margin-top:14px;}
+  .mode-tag{font-size:11px; color:var(--muted);}
+</style>
+</head>
+<body>
+  <h1>Frequency Generator</h1>
+  <p class="sub">Dial in up to 6 precise tones to form a chord.</p>
+
+  <div id="tones"></div>
+
+  <div class="globals">
+    <div class="grow">
+      <label for="wave">Waveform</label>
+      <div style="flex:1; margin-left:16px;">
+        <select id="wave">
+          <option value="sine">Sine (pure)</option>
+          <option value="triangle">Triangle</option>
+          <option value="square">Square</option>
+          <option value="sawtooth">Sawtooth</option>
+        </select>
+      </div>
+    </div>
+    <div class="grow">
+      <label for="vol">Volume</label>
+      <div class="volwrap"><input id="vol" type="range" min="0" max="100" value="30" /></div>
+    </div>
+  </div>
+
+  <div class="globals savebar">
+    <label style="font-size:13px; color:var(--muted);">Saved settings (tap to load)</label>
+    <div class="slots" id="slots"></div>
+    <div class="row-btns">
+      <button class="act primary" id="saveBtn">Save current</button>
+      <button class="act warn" id="clearBtn">Clear a slot</button>
+    </div>
+  </div>
+
+  <p class="hint">Frequencies in Hertz (Hz). Works offline — bookmark or "Add to Home Screen".</p>
+
+  <div class="master">
+    <button id="playBtn">▶ Play chord</button>
+  </div>
+
+<script>
+(function(){
+  "use strict";
+  const NUM_TONES = 6;
+  const NUM_SLOTS = 10;
+  const STORE_KEY = "freqgen_slots_v1";
+  const STATE_KEY = "freqgen_state_v1";
+
+  // Default starting frequencies (common "healing" tones as a friendly default)
+  const DEFAULTS = [432, 528, 396, 639, 741, 852];
+
+  const tonesEl = document.getElementById("tones");
+  const waveEl = document.getElementById("wave");
+  const volEl = document.getElementById("vol");
+  const slotsEl = document.getElementById("slots");
+  const playBtn = document.getElementById("playBtn");
+
+  // Build tone rows
+  const tones = []; // {freq, on, oscNode, gainNode}
+  for (let i=0;i<NUM_TONES;i++){
+    const row = document.createElement("div");
+    row.className = "tone";
+    row.innerHTML =
+      '<div class="toggle" data-i="'+i+'">'+(i+1)+'</div>' +
+      '<div class="field">' +
+        '<label>Tone '+(i+1)+'</label>' +
+        '<div class="hzrow">' +
+          '<input class="hz" type="number" inputmode="decimal" step="0.01" min="0" max="20000" data-i="'+i+'" value="'+DEFAULTS[i]+'" />' +
+          '<span class="unit">Hz</span>' +
+        '</div>' +
+      '</div>';
+    tonesEl.appendChild(row);
+    tones.push({ freq: DEFAULTS[i], on: false, row: row });
+  }
+
+  // Audio
+  let ctx = null;
+  let masterGain = null;
+  let playing = false;
+
+  function ensureCtx(){
+    if(!ctx){
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = ctx.createGain();
+      masterGain.connect(ctx.destination);
+    }
+    if(ctx.state === "suspended") ctx.resume();
+    applyVolume();
+  }
+
+  function applyVolume(){
+    if(!masterGain) return;
+    const v = parseInt(volEl.value,10)/100;
+    // keep headroom so stacked tones don't clip; scale by active count
+    const activeCount = tones.filter(t=>t.on).length || 1;
+    const target = (v * 0.9) / Math.sqrt(activeCount);
+    masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.03);
+  }
+
+  function startTone(t){
+    if(t.oscNode) return;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = waveEl.value;
+    osc.frequency.value = clampFreq(t.freq);
+    g.gain.value = 0;
+    osc.connect(g); g.connect(masterGain);
+    osc.start();
+    g.gain.setTargetAtTime(1, ctx.currentTime, 0.02); // soft fade-in
+    t.oscNode = osc; t.gainNode = g;
+  }
+
+  function stopTone(t){
+    if(!t.oscNode) return;
+    const osc = t.oscNode, g = t.gainNode;
+    g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); // soft fade-out
+    setTimeout(function(){ try{osc.stop();}catch(e){} try{osc.disconnect();g.disconnect();}catch(e){} }, 120);
+    t.oscNode = null; t.gainNode = null;
+  }
+
+  function clampFreq(f){
+    f = parseFloat(f);
+    if(isNaN(f) || f < 0) f = 0;
+    if(f > 20000) f = 20000;
+    return f;
+  }
+
+  function refreshPlaying(){
+    if(!playing) return;
+    tones.forEach(function(t){
+      if(t.on) startTone(t); else stopTone(t);
+    });
+    applyVolume();
+  }
+
+  // Play / stop everything
+  function togglePlay(){
+    ensureCtx();
+    playing = !playing;
+    if(playing){
+      // if nothing is toggled on, turn on all that have a frequency > 0
+      if(tones.filter(t=>t.on).length === 0){
+        tones.forEach(function(t){ if(t.freq>0){ t.on=true; } });
+        syncToneUI();
+      }
+      tones.forEach(function(t){ if(t.on) startTone(t); });
+      applyVolume();
+      playBtn.textContent = "■ Stop";
+      playBtn.classList.add("playing");
+    } else {
+      tones.forEach(stopTone);
+      playBtn.textContent = "▶ Play chord";
+      playBtn.classList.remove("playing");
+    }
+  }
+
+  function syncToneUI(){
+    tones.forEach(function(t,i){
+      t.row.classList.toggle("on", t.on);
+      t.row.querySelector(".toggle").textContent = t.on ? "♪" : (i+1);
+    });
+  }
+
+  // Events: toggle a tone on/off
+  tonesEl.addEventListener("click", function(e){
+    const tog = e.target.closest(".toggle");
+    if(!tog) return;
+    const i = parseInt(tog.dataset.i,10);
+    tones[i].on = !tones[i].on;
+    syncToneUI();
+    if(playing){
+      ensureCtx();
+      if(tones[i].on) startTone(tones[i]); else stopTone(tones[i]);
+      applyVolume();
+    }
+    saveState();
+  });
+
+  // Events: frequency entry
+  tonesEl.addEventListener("input", function(e){
+    const inp = e.target.closest("input.hz");
+    if(!inp) return;
+    const i = parseInt(inp.dataset.i,10);
+    tones[i].freq = inp.value === "" ? 0 : clampFreq(inp.value);
+    if(playing && tones[i].oscNode){
+      tones[i].oscNode.frequency.setTargetAtTime(clampFreq(tones[i].freq), ctx.currentTime, 0.02);
+    }
+    saveState();
+  });
+
+  waveEl.addEventListener("change", function(){
+    tones.forEach(function(t){ if(t.oscNode) t.oscNode.type = waveEl.value; });
+    saveState();
+  });
+  volEl.addEventListener("input", function(){ if(ctx) applyVolume(); saveState(); });
+  playBtn.addEventListener("click", togglePlay);
+
+  // ---------- Save slots ----------
+  function loadSlots(){
+    try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; }
+    catch(e){ return {}; }
+  }
+  function writeSlots(obj){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(obj)); }catch(e){}
+  }
+
+  function currentSetting(){
+    return {
+      freqs: tones.map(t=>t.freq),
+      ons: tones.map(t=>t.on),
+      wave: waveEl.value,
+      vol: parseInt(volEl.value,10)
+    };
+  }
+
+  function applySetting(s){
+    tones.forEach(function(t,i){
+      t.freq = (s.freqs && s.freqs[i] != null) ? s.freqs[i] : t.freq;
+      t.on = (s.ons && s.ons[i] != null) ? s.ons[i] : false;
+      t.row.querySelector("input.hz").value = t.freq;
+    });
+    if(s.wave) waveEl.value = s.wave;
+    if(s.vol != null) volEl.value = s.vol;
+    syncToneUI();
+    if(ctx) applyVolume();
+    refreshPlaying();
+    saveState();
+  }
+
+  function labelFor(s){
+    if(!s) return "";
+    const active = s.freqs.filter(function(f,i){ return s.ons[i] && f>0; });
+    const list = active.length ? active : s.freqs.filter(f=>f>0);
+    return list.slice(0,3).map(n=>Math.round(n)).join("·") + (list.length>3 ? "…" : "");
+  }
+
+  function renderSlots(){
+    const data = loadSlots();
+    slotsEl.innerHTML = "";
+    for(let i=1;i<=NUM_SLOTS;i++){
+      const s = data[i];
+      const div = document.createElement("div");
+      div.className = "slot" + (s ? " filled" : "");
+      div.dataset.slot = i;
+      div.innerHTML = '<div class="num">'+i+'</div><div class="lbl">'+(s ? labelFor(s) : "empty")+'</div>';
+      slotsEl.appendChild(div);
+    }
+  }
+
+  let mode = "load"; // load | save | clear
+
+  slotsEl.addEventListener("click", function(e){
+    const slot = e.target.closest(".slot");
+    if(!slot) return;
+    const n = slot.dataset.slot;
+    const data = loadSlots();
+    if(mode === "save"){
+      data[n] = currentSetting();
+      writeSlots(data);
+      mode = "load"; updateModeButtons();
+      renderSlots();
+    } else if(mode === "clear"){
+      delete data[n];
+      writeSlots(data);
+      mode = "load"; updateModeButtons();
+      renderSlots();
+    } else {
+      if(data[n]) applySetting(data[n]);
+    }
+  });
+
+  const saveBtn = document.getElementById("saveBtn");
+  const clearBtn = document.getElementById("clearBtn");
+  function updateModeButtons(){
+    saveBtn.textContent = mode==="save" ? "Tap a slot to save…" : "Save current";
+    clearBtn.textContent = mode==="clear" ? "Tap a slot to clear…" : "Clear a slot";
+    saveBtn.classList.toggle("primary", mode!=="save");
+    clearBtn.style.opacity = mode==="clear" ? "1" : "";
+  }
+  saveBtn.addEventListener("click", function(){
+    mode = mode==="save" ? "load" : "save"; updateModeButtons();
+  });
+  clearBtn.addEventListener("click", function(){
+    mode = mode==="clear" ? "load" : "clear"; updateModeButtons();
+  });
+
+  // ---------- Persist working state between visits ----------
+  function saveState(){
+    try{ localStorage.setItem(STATE_KEY, JSON.stringify(currentSetting())); }catch(e){}
+  }
+  function loadState(){
+    try{
+      const s = JSON.parse(localStorage.getItem(STATE_KEY));
+      if(s) applySettingSilent(s);
+    }catch(e){}
+  }
+  function applySettingSilent(s){
+    tones.forEach(function(t,i){
+      if(s.freqs && s.freqs[i] != null){ t.freq = s.freqs[i]; t.row.querySelector("input.hz").value = t.freq; }
+      if(s.ons && s.ons[i] != null) t.on = s.ons[i];
+    });
+    if(s.wave) waveEl.value = s.wave;
+    if(s.vol != null) volEl.value = s.vol;
+    syncToneUI();
+  }
+
+  // init
+  loadState();
+  renderSlots();
+  updateModeButtons();
+
+  // keep audio alive when returning to tab on mobile
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden && ctx && ctx.state === "suspended" && playing) ctx.resume();
+  });
+})();
+</script>
+</body>
+</html>
