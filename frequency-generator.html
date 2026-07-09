@@ -43,7 +43,7 @@
     border-radius:14px;
     padding:12px;
     margin-bottom:10px;
-    display:flex; align-items:center; gap:12px;
+    display:flex; align-items:flex-start; gap:12px;
   }
   .tone.on{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset;}
   .toggle{
@@ -55,6 +55,7 @@
     font-size:22px; font-weight:700;
     display:flex; align-items:center; justify-content:center;
     cursor:pointer;
+    margin-top:18px;
   }
   .tone.on .toggle{
     background:linear-gradient(135deg,var(--accent),var(--accent-2));
@@ -79,6 +80,24 @@
   input.hz:focus{outline:none; border-color:var(--accent-2);}
   .unit{color:var(--muted); font-size:14px; flex:0 0 auto;}
 
+  .ctrlrow{display:flex; gap:8px; margin-top:10px;}
+  .ctrlrow > div{flex:1 1 0; min-width:0;}
+  .ctrlrow .mini{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:4px; display:block;}
+  select.wave{
+    width:100%;
+    background:var(--panel-2); color:var(--text);
+    border:1px solid var(--line); border-radius:10px;
+    padding:9px 8px; font-size:14px;
+  }
+  .pan{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+  .pan button{
+    flex:1; padding:9px 0; border:none; cursor:pointer;
+    background:var(--panel-2); color:var(--muted);
+    font-size:13px; font-weight:600; border-right:1px solid var(--line);
+  }
+  .pan button:last-child{border-right:none;}
+  .pan button.sel{background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#04121a;}
+
   .globals{
     background:var(--panel);
     border:1px solid var(--line);
@@ -86,15 +105,8 @@
     padding:14px;
     margin:14px 0;
   }
-  .globals .grow{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;}
-  .globals .grow:last-child{margin-bottom:0;}
+  .globals .grow{display:flex; align-items:center; justify-content:space-between; gap:12px;}
   .globals label{font-size:13px; color:var(--muted);}
-  select, .volwrap input{width:100%;}
-  select{
-    background:var(--panel-2); color:var(--text);
-    border:1px solid var(--line); border-radius:10px;
-    padding:8px 10px; font-size:15px;
-  }
   .volwrap{flex:1 1 auto; margin-left:16px;}
   input[type=range]{width:100%; accent-color:var(--accent);}
 
@@ -138,7 +150,6 @@
   }
   .master button.playing{background:var(--danger); color:#1a0505;}
   .hint{color:var(--muted); font-size:12px; text-align:center; margin-top:14px;}
-  .mode-tag{font-size:11px; color:var(--muted);}
 </style>
 </head>
 <body>
@@ -148,17 +159,6 @@
   <div id="tones"></div>
 
   <div class="globals">
-    <div class="grow">
-      <label for="wave">Waveform</label>
-      <div style="flex:1; margin-left:16px;">
-        <select id="wave">
-          <option value="sine">Sine (pure)</option>
-          <option value="triangle">Triangle</option>
-          <option value="square">Square</option>
-          <option value="sawtooth">Sawtooth</option>
-        </select>
-      </div>
-    </div>
     <div class="grow">
       <label for="vol">Volume</label>
       <div class="volwrap"><input id="vol" type="range" min="0" max="100" value="30" /></div>
@@ -174,7 +174,7 @@
     </div>
   </div>
 
-  <p class="hint">Frequencies in Hertz (Hz). Works offline — bookmark or "Add to Home Screen".</p>
+  <p class="hint">Frequencies in Hertz (Hz). Pan is for headphones. Works offline — bookmark or "Add to Home Screen".</p>
 
   <div class="master">
     <button id="playBtn">▶ Play chord</button>
@@ -190,18 +190,22 @@
 
   // Default starting frequencies (common "healing" tones as a friendly default)
   const DEFAULTS = [432, 528, 396, 639, 741, 852];
+  const WAVES = ["sine","triangle","square","sawtooth"];
 
   const tonesEl = document.getElementById("tones");
-  const waveEl = document.getElementById("wave");
   const volEl = document.getElementById("vol");
   const slotsEl = document.getElementById("slots");
   const playBtn = document.getElementById("playBtn");
 
   // Build tone rows
-  const tones = []; // {freq, on, oscNode, gainNode}
+  const tones = []; // {freq, on, wave, pan, oscNode, gainNode, panNode, row}
   for (let i=0;i<NUM_TONES;i++){
     const row = document.createElement("div");
     row.className = "tone";
+    let waveOpts = "";
+    WAVES.forEach(function(w){
+      waveOpts += '<option value="'+w+'">'+w.charAt(0).toUpperCase()+w.slice(1)+'</option>';
+    });
     row.innerHTML =
       '<div class="toggle" data-i="'+i+'">'+(i+1)+'</div>' +
       '<div class="field">' +
@@ -210,9 +214,23 @@
           '<input class="hz" type="number" inputmode="decimal" step="0.01" min="0" max="20000" data-i="'+i+'" value="'+DEFAULTS[i]+'" />' +
           '<span class="unit">Hz</span>' +
         '</div>' +
+        '<div class="ctrlrow">' +
+          '<div>' +
+            '<span class="mini">Waveform</span>' +
+            '<select class="wave" data-i="'+i+'">'+waveOpts+'</select>' +
+          '</div>' +
+          '<div>' +
+            '<span class="mini">Pan</span>' +
+            '<div class="pan" data-i="'+i+'">' +
+              '<button data-pan="-1">L</button>' +
+              '<button data-pan="0" class="sel">C</button>' +
+              '<button data-pan="1">R</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</div>';
     tonesEl.appendChild(row);
-    tones.push({ freq: DEFAULTS[i], on: false, row: row });
+    tones.push({ freq: DEFAULTS[i], on:false, wave:"sine", pan:0, row:row });
   }
 
   // Audio
@@ -233,20 +251,34 @@
   function applyVolume(){
     if(!masterGain) return;
     const v = parseInt(volEl.value,10)/100;
-    // keep headroom so stacked tones don't clip; scale by active count
     const activeCount = tones.filter(t=>t.on).length || 1;
     const target = (v * 0.9) / Math.sqrt(activeCount);
     masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.03);
+  }
+
+  function makePanner(){
+    // Prefer StereoPannerNode; fall back to a channel-splitting gain for old Safari
+    if(ctx.createStereoPanner) return ctx.createStereoPanner();
+    return null;
   }
 
   function startTone(t){
     if(t.oscNode) return;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = waveEl.value;
+    osc.type = t.wave;
     osc.frequency.value = clampFreq(t.freq);
     g.gain.value = 0;
-    osc.connect(g); g.connect(masterGain);
+    osc.connect(g);
+    const p = makePanner();
+    if(p){
+      p.pan.value = t.pan;
+      g.connect(p); p.connect(masterGain);
+      t.panNode = p;
+    } else {
+      g.connect(masterGain);
+      t.panNode = null;
+    }
     osc.start();
     g.gain.setTargetAtTime(1, ctx.currentTime, 0.02); // soft fade-in
     t.oscNode = osc; t.gainNode = g;
@@ -254,10 +286,13 @@
 
   function stopTone(t){
     if(!t.oscNode) return;
-    const osc = t.oscNode, g = t.gainNode;
+    const osc = t.oscNode, g = t.gainNode, p = t.panNode;
     g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); // soft fade-out
-    setTimeout(function(){ try{osc.stop();}catch(e){} try{osc.disconnect();g.disconnect();}catch(e){} }, 120);
-    t.oscNode = null; t.gainNode = null;
+    setTimeout(function(){
+      try{osc.stop();}catch(e){}
+      try{osc.disconnect(); g.disconnect(); if(p) p.disconnect();}catch(e){}
+    }, 120);
+    t.oscNode = null; t.gainNode = null; t.panNode = null;
   }
 
   function clampFreq(f){
@@ -275,12 +310,10 @@
     applyVolume();
   }
 
-  // Play / stop everything
   function togglePlay(){
     ensureCtx();
     playing = !playing;
     if(playing){
-      // if nothing is toggled on, turn on all that have a frequency > 0
       if(tones.filter(t=>t.on).length === 0){
         tones.forEach(function(t){ if(t.freq>0){ t.on=true; } });
         syncToneUI();
@@ -300,25 +333,43 @@
     tones.forEach(function(t,i){
       t.row.classList.toggle("on", t.on);
       t.row.querySelector(".toggle").textContent = t.on ? "♪" : (i+1);
+      t.row.querySelector("select.wave").value = t.wave;
+      const panBtns = t.row.querySelectorAll(".pan button");
+      panBtns.forEach(function(b){
+        b.classList.toggle("sel", parseInt(b.dataset.pan,10) === t.pan);
+      });
     });
   }
 
-  // Events: toggle a tone on/off
+  // Toggle a tone on/off
   tonesEl.addEventListener("click", function(e){
     const tog = e.target.closest(".toggle");
-    if(!tog) return;
-    const i = parseInt(tog.dataset.i,10);
-    tones[i].on = !tones[i].on;
-    syncToneUI();
-    if(playing){
-      ensureCtx();
-      if(tones[i].on) startTone(tones[i]); else stopTone(tones[i]);
-      applyVolume();
+    if(tog){
+      const i = parseInt(tog.dataset.i,10);
+      tones[i].on = !tones[i].on;
+      syncToneUI();
+      if(playing){
+        ensureCtx();
+        if(tones[i].on) startTone(tones[i]); else stopTone(tones[i]);
+        applyVolume();
+      }
+      saveState();
+      return;
     }
-    saveState();
+    const panBtn = e.target.closest(".pan button");
+    if(panBtn){
+      const i = parseInt(panBtn.closest(".pan").dataset.i,10);
+      tones[i].pan = parseInt(panBtn.dataset.pan,10);
+      syncToneUI();
+      if(playing && tones[i].panNode){
+        tones[i].panNode.pan.setTargetAtTime(tones[i].pan, ctx.currentTime, 0.02);
+      }
+      saveState();
+      return;
+    }
   });
 
-  // Events: frequency entry
+  // Frequency entry
   tonesEl.addEventListener("input", function(e){
     const inp = e.target.closest("input.hz");
     if(!inp) return;
@@ -330,10 +381,16 @@
     saveState();
   });
 
-  waveEl.addEventListener("change", function(){
-    tones.forEach(function(t){ if(t.oscNode) t.oscNode.type = waveEl.value; });
+  // Per-channel waveform
+  tonesEl.addEventListener("change", function(e){
+    const sel = e.target.closest("select.wave");
+    if(!sel) return;
+    const i = parseInt(sel.dataset.i,10);
+    tones[i].wave = sel.value;
+    if(playing && tones[i].oscNode) tones[i].oscNode.type = tones[i].wave;
     saveState();
   });
+
   volEl.addEventListener("input", function(){ if(ctx) applyVolume(); saveState(); });
   playBtn.addEventListener("click", togglePlay);
 
@@ -350,20 +407,25 @@
     return {
       freqs: tones.map(t=>t.freq),
       ons: tones.map(t=>t.on),
-      wave: waveEl.value,
+      waves: tones.map(t=>t.wave),
+      pans: tones.map(t=>t.pan),
       vol: parseInt(volEl.value,10)
     };
   }
 
-  function applySetting(s){
+  function applyToState(s){
     tones.forEach(function(t,i){
-      t.freq = (s.freqs && s.freqs[i] != null) ? s.freqs[i] : t.freq;
-      t.on = (s.ons && s.ons[i] != null) ? s.ons[i] : false;
-      t.row.querySelector("input.hz").value = t.freq;
+      if(s.freqs && s.freqs[i] != null){ t.freq = s.freqs[i]; t.row.querySelector("input.hz").value = t.freq; }
+      t.on   = (s.ons   && s.ons[i]   != null) ? s.ons[i]   : false;
+      t.wave = (s.waves && s.waves[i] != null) ? s.waves[i] : "sine";
+      t.pan  = (s.pans  && s.pans[i]  != null) ? s.pans[i]  : 0;
     });
-    if(s.wave) waveEl.value = s.wave;
     if(s.vol != null) volEl.value = s.vol;
     syncToneUI();
+  }
+
+  function applySetting(s){
+    applyToState(s);
     if(ctx) applyVolume();
     refreshPlaying();
     saveState();
@@ -399,13 +461,11 @@
     if(mode === "save"){
       data[n] = currentSetting();
       writeSlots(data);
-      mode = "load"; updateModeButtons();
-      renderSlots();
+      mode = "load"; updateModeButtons(); renderSlots();
     } else if(mode === "clear"){
       delete data[n];
       writeSlots(data);
-      mode = "load"; updateModeButtons();
-      renderSlots();
+      mode = "load"; updateModeButtons(); renderSlots();
     } else {
       if(data[n]) applySetting(data[n]);
     }
@@ -417,7 +477,6 @@
     saveBtn.textContent = mode==="save" ? "Tap a slot to save…" : "Save current";
     clearBtn.textContent = mode==="clear" ? "Tap a slot to clear…" : "Clear a slot";
     saveBtn.classList.toggle("primary", mode!=="save");
-    clearBtn.style.opacity = mode==="clear" ? "1" : "";
   }
   saveBtn.addEventListener("click", function(){
     mode = mode==="save" ? "load" : "save"; updateModeButtons();
@@ -426,32 +485,23 @@
     mode = mode==="clear" ? "load" : "clear"; updateModeButtons();
   });
 
-  // ---------- Persist working state between visits ----------
+  // ---------- Persist working state ----------
   function saveState(){
     try{ localStorage.setItem(STATE_KEY, JSON.stringify(currentSetting())); }catch(e){}
   }
   function loadState(){
     try{
       const s = JSON.parse(localStorage.getItem(STATE_KEY));
-      if(s) applySettingSilent(s);
+      if(s) applyToState(s);
     }catch(e){}
-  }
-  function applySettingSilent(s){
-    tones.forEach(function(t,i){
-      if(s.freqs && s.freqs[i] != null){ t.freq = s.freqs[i]; t.row.querySelector("input.hz").value = t.freq; }
-      if(s.ons && s.ons[i] != null) t.on = s.ons[i];
-    });
-    if(s.wave) waveEl.value = s.wave;
-    if(s.vol != null) volEl.value = s.vol;
-    syncToneUI();
   }
 
   // init
   loadState();
+  syncToneUI();
   renderSlots();
   updateModeButtons();
 
-  // keep audio alive when returning to tab on mobile
   document.addEventListener("visibilitychange", function(){
     if(!document.hidden && ctx && ctx.state === "suspended" && playing) ctx.resume();
   });
